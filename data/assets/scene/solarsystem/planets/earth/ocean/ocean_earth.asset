@@ -2,7 +2,7 @@ local earthAsset = asset.require("scene/solarsystem/planets/earth/globe")
 
 local demPath = asset.resource("data/gebco_ocean_dem.tif")
 local colorPath = asset.resource("data/gebco_ocean_color_rgba.tif")
-local undersideMeshPath = asset.resource("data/ocean_underside.obj")
+local hillshadePath = asset.resource("data/gebco_ocean_hillshade_rgba.tif")
 
 local OceanSurface = {
     Identifier = "Earth_OceanSurface",
@@ -24,34 +24,13 @@ local OceanSurface = {
     }
 }
 
-local OceanUnderside = {
-    Identifier = "Earth_OceanUnderside",
-    Parent = earthAsset.Earth.Identifier,
-    Renderable = {
-        Type = "RenderableModel",
-        GeometryFile = undersideMeshPath,
-        PerformShading = false,
-        Enabled = false,
-        Opacity = 0.35,
-        Color = { 0.08, 0.35, 0.55 }
-    }
-}
-
 local transitionLoopId = "Earth_UnderwaterTransitionLoop"
 local transitionLuaCode = [[
-    local debugLogged = rawget(_G, "_oceanDebugLogged")
     local lastZone = rawget(_G, "_oceanLastZone")
 
-    local function setAndLog(uri, val)
+    local function safeSet(uri, val)
         if openspace.hasProperty(uri) then
             openspace.setPropertyValueSingle(uri, val)
-            if not debugLogged then
-                openspace.printInfo("[OceanDebug] OK: " .. uri .. " = " .. tostring(val))
-            end
-        else
-            if not debugLogged then
-                openspace.printWarning("[OceanDebug] MISSING URI: " .. uri)
-            end
         end
     end
 
@@ -81,36 +60,17 @@ local transitionLuaCode = [[
 
     local currentZone = (altitude < 0.0) and "underwater" or "surface"
     if lastZone ~= currentZone then
-        openspace.printInfo(string.format("[OceanDebug] Zone -> %s (alt = %.1f m)", currentZone, altitude))
         rawset(_G, "_oceanLastZone", currentZone)
-        debugLogged = false
-    end
-
-    if altitude < 0.0 then
-        local depth = -altitude
-        -- Exact v0.22 Atmosphere URI confirmed from property tree
-        setAndLog("Scene.EarthAtmosphere.Renderable.Enabled", false)
-        setAndLog("Scene.Earth.Renderable.Layers.ColorLayers.Clouds.Enabled", false)
-        setAndLog("Scene.Earth_OceanSurface.Renderable.Enabled", false)
-
-        local inPhoticZone = (depth < 200.0)
-        setAndLog("Scene.Earth_OceanUnderside.Renderable.Enabled", inPhoticZone)
-        if inPhoticZone then
-            local fadeVal = 0.35 * (1.0 - (depth / 200.0))
-            if openspace.hasProperty("Scene.Earth_OceanUnderside.Renderable.Opacity") then
-                setAndLog("Scene.Earth_OceanUnderside.Renderable.Opacity", fadeVal)
-            else
-                setAndLog("Scene.Earth_OceanUnderside.Renderable.Fade", fadeVal)
-            end
+        if currentZone == "underwater" then
+            safeSet("Scene.EarthAtmosphere.Renderable.Enabled", false)
+            safeSet("Scene.Earth_OceanSurface.Renderable.Enabled", false)
+            safeSet("Scene.Earth_OceanSurface.Renderable.Fade", 0.0)
+        else
+            safeSet("Scene.EarthAtmosphere.Renderable.Enabled", true)
+            safeSet("Scene.Earth_OceanSurface.Renderable.Enabled", true)
+            safeSet("Scene.Earth_OceanSurface.Renderable.Fade", 1.0)
         end
-    else
-        setAndLog("Scene.EarthAtmosphere.Renderable.Enabled", true)
-        setAndLog("Scene.Earth.Renderable.Layers.ColorLayers.Clouds.Enabled", true)
-        setAndLog("Scene.Earth_OceanSurface.Renderable.Enabled", true)
-        setAndLog("Scene.Earth_OceanUnderside.Renderable.Enabled", false)
     end
-
-    rawset(_G, "_oceanDebugLogged", true)
 ]]
 
 asset.onInitialize(function()
@@ -132,9 +92,15 @@ asset.onInitialize(function()
         BlendMode = "Normal"
     })
 
-    openspace.addSceneGraphNode(OceanSurface)
-    openspace.addSceneGraphNode(OceanUnderside)
+    openspace.globebrowsing.addLayer(earthId, "ColorLayers", {
+        Identifier = "GEBCO_2026_Bathymetry_Hillshade",
+        Name = "GEBCO 2026 Bathymetry (Hillshade)",
+        FilePath = hillshadePath,
+        Enabled = true,
+        BlendMode = "Multiply"
+    })
 
+    openspace.addSceneGraphNode(OceanSurface)
     openspace.registerRepeatedScript(transitionLoopId, transitionLuaCode)
 end)
 
@@ -142,8 +108,8 @@ asset.onDeinitialize(function()
     openspace.removeRepeatedScript(transitionLoopId)
 
     local earthId = earthAsset.Earth.Identifier
-    openspace.removeSceneGraphNode(OceanUnderside)
     openspace.removeSceneGraphNode(OceanSurface)
     openspace.globebrowsing.deleteLayer(earthId, "ColorLayers", "GEBCO_2026_Bathymetry_Color")
     openspace.globebrowsing.deleteLayer(earthId, "HeightLayers", "GEBCO_2026_Bathymetry_DEM")
+    openspace.globebrowsing.deleteLayer(earthId, "ColorLayers", "GEBCO_2026_Bathymetry_Hillshade")
 end)

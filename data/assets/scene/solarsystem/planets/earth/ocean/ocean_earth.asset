@@ -1,0 +1,59 @@
+local earthAsset = asset.require("scene/solarsystem/planets/earth/globe")
+
+-- Resolve local file paths at top-level parse time (while 'asset' is in scope)
+local demPath = asset.localResource("data/gebco_ocean_dem.tif")
+local colorPath = asset.localResource("data/gebco_ocean_color_rgba.tif")
+
+-- Translucent sea-level shell (optional: toggleable water surface at 0m)
+local OceanSurface = {
+    Identifier = "Earth_OceanSurface",
+    Parent = earthAsset.Earth.Identifier,
+    Renderable = {
+        Type = "RenderableGlobe",
+        Radii = { 6378137.0, 6378137.0, 6356752.314245 },
+        PerformShading = false,
+        BackFaceCulling = false,
+        Opacity = 0.45,
+        Layers = {
+            ColorLayers = {
+                {
+                    Identifier = "Ocean_Tint",
+                    FilePath = colorPath,
+                    Enabled = true
+                }
+            }
+        }
+    }
+}
+
+asset.onInitialize(function()
+    local earthId = earthAsset.Earth.Identifier
+
+    -- 1. Inject the ocean-only bathymetric DEM into Earth's HeightLayers
+    openspace.globebrowsing.addLayer(earthId, "HeightLayers", {
+        Identifier = "GEBCO_2026_Bathymetry_DEM",
+        Name = "GEBCO 2026 Bathymetry (DEM)",
+        FilePath = demPath,
+        Enabled = true,
+        Multiplier = 1.0
+    })
+
+    -- 2. Inject the RGBA bathymetry color map on top of Earth's default ocean texture
+    openspace.globebrowsing.addLayer(earthId, "ColorLayers", {
+        Identifier = "GEBCO_2026_Bathymetry_Color",
+        Name = "GEBCO 2026 Bathymetry (Color)",
+        FilePath = colorPath,
+        Enabled = true,
+        BlendMode = "Normal"
+    })
+
+    -- 3. Add the translucent sea-level water shell
+    openspace.addSceneGraphNode(OceanSurface)
+end)
+
+asset.onDeinitialize(function()
+    local earthId = earthAsset.Earth.Identifier
+    openspace.removeSceneGraphNode(OceanSurface)
+    openspace.globebrowsing.deleteLayer(earthId, "ColorLayers", "GEBCO_2026_Bathymetry_Color")
+    openspace.globebrowsing.deleteLayer(earthId, "HeightLayers", "GEBCO_2026_Bathymetry_DEM")
+end)

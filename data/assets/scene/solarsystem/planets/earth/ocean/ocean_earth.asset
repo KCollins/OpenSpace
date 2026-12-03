@@ -86,7 +86,7 @@ local transitionLuaCode = [[
 asset.onInitialize(function()
     local earthId = earthAsset.Earth.Identifier
 
-    -- 1. Unified Global Ocean + Great Lakes Bathymetry DEM & Global Color/Hillshade
+    -- 1. Unified Global Ocean + Great Lakes Bathymetry DEM & Feathered Color/Hillshade
     openspace.globebrowsing.addLayer(earthId, "HeightLayers", {
         Identifier = "GEBCO_2026_Bathymetry_DEM",
         Name = "GEBCO 2026 Bathymetry (DEM)",
@@ -100,7 +100,7 @@ asset.onInitialize(function()
         Name = "GEBCO 2026 Bathymetry (Color)",
         FilePath = colorPath,
         Enabled = true,
-        BlendMode = "Normal"
+        BlendMode = "Color"
     })
 
     openspace.globebrowsing.addLayer(earthId, "ColorLayers", {
@@ -111,14 +111,14 @@ asset.onInitialize(function()
         BlendMode = "Multiply"
     })
 
-    -- 2. Regional Great Lakes Color & Hillshade Overlays (DEM is merged into gebco_ocean_dem.tif)
+    -- 2. Regional Great Lakes Color & Hillshade Overlays
     if glColorPath and glHillshadePath then
         openspace.globebrowsing.addLayer(earthId, "ColorLayers", {
             Identifier = "GreatLakes_Bathymetry_Color",
             Name = "Great Lakes Bathymetry (Color)",
             FilePath = glColorPath,
             Enabled = true,
-            BlendMode = "Normal"
+            BlendMode = "Color"
         })
 
         openspace.globebrowsing.addLayer(earthId, "ColorLayers", {

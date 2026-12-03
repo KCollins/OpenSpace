@@ -1,1 +1,1 @@
-Run `gebco_pull.sh`, then `bathymask.sh` to get bathymap data. Load `ocean_earth.asset`.
+Run `pipeline.sh` to get bathymap data. (You'll need 30 GB of free space!) Load `ocean_earth.asset`.
